@@ -81,23 +81,33 @@ class AgendaCalendar(AgendaEntity, CalendarEntity):
     async def async_resync(self) -> None:
         await self.agenda.async_resync()
 
+    async def _check_editor(self) -> None:
+        """The rights of the panel: these actions change the schedule or step outside it."""
+        await self.agenda.shared.async_check_editor(self._context)
+
     async def async_skip_next(self, event: str | None = None) -> ServiceResponse:
+        await self._check_editor()
         day = await self.agenda.async_skip_next(event)
         return {"skipped": day}
 
     async def async_add_dates(self, event: str, dates: list[date]) -> None:
+        await self._check_editor()
         await self.agenda.async_change_dates(event, dates, add=True)
 
     async def async_remove_dates(self, event: str, dates: list[date]) -> None:
+        await self._check_editor()
         await self.agenda.async_change_dates(event, dates, add=False)
 
     async def async_advance(self) -> None:
+        await self._check_editor()
         await self.agenda.async_advance()
 
     async def async_apply_event(self, event: str) -> None:
+        await self._check_editor()
         await self.agenda.async_apply_named(event)
 
     async def async_resume(self) -> None:
+        await self._check_editor()
         await self.agenda.async_resume()
 
     async def async_reset_learning(self, climate: str | None = None) -> None:

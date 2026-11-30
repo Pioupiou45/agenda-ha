@@ -31,7 +31,9 @@ agenda goes back to its default state.
   - Month: each day's events, with public and school holidays.
   - House: every agenda over one day, with what each device is doing now and, for thermostats, the
     measured temperature drawn under the setpoint. With several thermostats, the temperature is their
-    mean, or the Room temperature sensor when the agenda has one.
+    mean, or the Room temperature sensor when the agenda has one. The button above the names
+    puts each agenda's icon in their place, to give the day more room on a phone; each browser
+    remembers it. An agenda's icon is picked in its settings, the icon of its type otherwise.
   - List: all events and how they repeat.
 - On a wide screen the agendas are listed in a column, as in the Calendar panel: tick the ones to
   show, see what each one is doing and its next change, pause it or open its settings. On a phone,
@@ -96,8 +98,8 @@ agenda goes back to its default state.
 - Actions for automations and voice assistants: skip the next occurrence, add or remove dates,
   override the schedule, start or end the absence mode.
 - The logbook names the agenda that changed a device, and two events let automations react.
-- Non-admin users can be allowed to edit events and the absence; start and end actions stay with
-  administrators.
+- Non-admin users can be allowed to edit events and, separately, to start and stop the absence;
+  start and end actions stay with administrators.
 - After a restart the linked devices are put back in the state the agenda expects (can be turned
   off per agenda), except those set by hand.
 - A dashboard card, `custom:agenda-card`, with a visual editor.
@@ -439,6 +441,7 @@ Every option is optional:
 | `tap_action` | all | what a click does, as in the cards of Home Assistant; the panel by default, `{action: none}` for nothing |
 | `start_hour`, `end_hour` | house | the hours shown, from 0 to 24 |
 | `name_width`, `row_height` | house | width of the names and height of a row, in pixels |
+| `icons: true` | house | each agenda's icon in place of its name |
 | `live: false` | house | no line under the name with what the device does now |
 | `curve: false` | house | no temperature curve |
 | `buttons: false` | next | no Skip to next nor Resume button |

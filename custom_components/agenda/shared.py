@@ -79,6 +79,7 @@ class Shared:
         # absence mode: {"until": "2026-11-10T18:00" | None} while away, else None
         self.absence: dict[str, Any] | None = None
         self.allow_users = False  # non-admin users may edit events
+        self.allow_absence = False  # non-admin users may start and stop the absence
         self._sun_cache: dict[tuple[date, str], datetime | None] = {}
         self._absence_listeners: list[Callable[[], Any]] = []
         self._holiday_listeners: list[Callable[[], None]] = []
@@ -97,6 +98,8 @@ class Shared:
         self.outdoor_sensor = data.get("outdoor_sensor")
         self.absence = data.get("absence")
         self.allow_users = bool(data.get("allow_users", False))
+        # missing from the store: the events setting covers the absence too
+        self.allow_absence = bool(data.get("allow_absence", self.allow_users))
         await self.async_rebuild()
         self._watch_absence_end()
 
@@ -120,6 +123,7 @@ class Shared:
                 "outdoor_sensor": self.outdoor_sensor,
                 "absence": self.absence,
                 "allow_users": self.allow_users,
+                "allow_absence": self.allow_absence,
             }
         )
 
@@ -130,6 +134,7 @@ class Shared:
         school_calendar: str | None,
         allow_users: bool | None = None,
         outdoor_sensor: str | None = None,
+        allow_absence: bool | None = None,
     ) -> None:
         self.country = country or None
         self.subdiv = subdiv or None
@@ -137,6 +142,8 @@ class Shared:
         self.outdoor_sensor = outdoor_sensor or None
         if allow_users is not None:
             self.allow_users = allow_users
+        if allow_absence is not None:
+            self.allow_absence = allow_absence
         await self._async_save()
         await self.async_rebuild()
 
@@ -174,11 +181,16 @@ class Shared:
         return until is None or at < until
 
     async def async_check_editor(self, context: Context | None) -> None:
-        """Events and the absence, as in the panel: admins, or every user when allowed.
+        """Events, pauses and overrides, as in the panel: admins, or every user when allowed."""
+        await self._async_check(context, self.allow_users)
 
-        Automations and other calls without a user are let through.
-        """
-        if context is None or context.user_id is None or self.allow_users:
+    async def async_check_absence(self, context: Context | None) -> None:
+        """The absence mode, as in the panel: admins, or every user when allowed."""
+        await self._async_check(context, self.allow_absence)
+
+    async def _async_check(self, context: Context | None, allowed: bool) -> None:
+        # automations and other calls without a user are let through
+        if context is None or context.user_id is None or allowed:
             return
         user = await self.hass.auth.async_get_user(context.user_id)
         if user is not None and not user.is_admin:
@@ -307,4 +319,5 @@ class Shared:
             "outdoor_sensor": self.outdoor_sensor,
             "absence": self.absence,
             "allow_users": self.allow_users,
+            "allow_absence": self.allow_absence,
         }

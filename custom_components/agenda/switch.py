@@ -46,9 +46,11 @@ class AgendaEnabledSwitch(AgendaEntity, SwitchEntity):
         return {"resume_at": dt_util.as_local(resume_at).isoformat() if resume_at else None}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
+        await self.agenda.shared.async_check_editor(self._context)
         await self.agenda.async_set_enabled(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
+        await self.agenda.shared.async_check_editor(self._context)
         # already off, it keeps the time it resumes at
         if self.agenda.enabled:
             await self.agenda.async_set_enabled(False)
@@ -84,11 +86,11 @@ class AbsenceSwitch(SwitchEntity):
         return {"until": until.isoformat() if until else None}
 
     async def async_turn_on(self, **kwargs: Any) -> None:
-        await self.shared.async_check_editor(self._context)
+        await self.shared.async_check_absence(self._context)
         # already on, it keeps its end
         if self.shared.absence is None:
             await self.shared.async_set_absence(True)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
-        await self.shared.async_check_editor(self._context)
+        await self.shared.async_check_absence(self._context)
         await self.shared.async_set_absence(False)

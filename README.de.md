@@ -36,7 +36,9 @@ auf Deutsch eingestellt ist.
     Aktionen trägt ein kleines Zeichen.
   - Monat: die Termine jedes Tages, mit Feiertagen und Schulferien.
   - Haus: alle Agenden über einen Tag, mit dem, was jedes Gerät gerade tut, und bei Thermostaten
-    der gemessenen Temperatur unter dem Sollwert.
+    der gemessenen Temperatur unter dem Sollwert. Die Schaltfläche über den Namen setzt das Symbol
+    jeder Agenda an ihre Stelle, damit der Tag auf dem Telefon mehr Platz hat; jeder Browser merkt
+    es sich. Das Symbol einer Agenda wird in ihren Einstellungen gewählt, sonst gilt das ihrer Art.
   - Liste: alle Termine und ihre Wiederholung.
 - Auf einem breiten Bildschirm stehen die Agenden in einer Spalte, wie im Kalender-Panel: die
   anzuzeigenden ankreuzen, sehen, was jede gerade tut und wann sie wechselt, sie pausieren oder ihre
@@ -97,8 +99,8 @@ auf Deutsch eingestellt ist.
   hinzufügen oder entfernen, vom Zeitplan abweichen, den Abwesenheitsmodus starten oder beenden.
 - Das Logbuch nennt die Agenda, die ein Gerät geändert hat, und zwei Ereignisse lassen
   Automatisierungen reagieren.
-- Benutzer ohne Administratorrechte können Termine und die Abwesenheit bearbeiten dürfen; Start-
-  und Endaktionen bleiben den Administratoren vorbehalten.
+- Benutzer ohne Administratorrechte können Termine bearbeiten und, getrennt davon, die Abwesenheit
+  starten und beenden dürfen; Start- und Endaktionen bleiben den Administratoren vorbehalten.
 - Nach einem Neustart werden die verknüpften Geräte in den Zustand gebracht, den die Agenda
   vorsieht (pro Agenda abschaltbar), außer den von Hand eingestellten.
 - Eine Dashboard-Karte, `custom:agenda-card`, mit visuellem Editor.
@@ -437,6 +439,7 @@ Alle Optionen sind optional:
 | `tap_action` | alle | was ein Klick tut, wie bei den Karten von Home Assistant; standardmäßig das Panel, `{action: none}` für nichts |
 | `start_hour`, `end_hour` | house | die angezeigten Stunden, von 0 bis 24 |
 | `name_width`, `row_height` | house | Breite der Namen und Höhe einer Zeile, in Pixeln |
+| `icons: true` | house | das Symbol jeder Agenda statt ihres Namens |
 | `live: false` | house | ohne die Zeile unter dem Namen, was das Gerät gerade tut |
 | `curve: false` | house | ohne Temperaturkurve |
 | `buttons: false` | next | ohne die Knöpfe Zum Nächsten und Fortsetzen |

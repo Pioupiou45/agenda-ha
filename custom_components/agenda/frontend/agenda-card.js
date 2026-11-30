@@ -15,6 +15,7 @@
 //   start_hour: 6          # house view: the hours shown (optional)
 //   end_hour: 23
 //   name_width: 120        # house view, in px (optional)
+//   icons: true            # house view: each agenda's icon in place of its name (optional)
 //   row_height: 32         # house view, in px (optional)
 //   live: false            # house view: no line of what each device does (optional)
 //   curve: false           # house view: no temperature curve (optional)
@@ -184,9 +185,14 @@ class AgendaCard extends HTMLElement {
     this._render();
   }
 
-  /** Events and the absence, as in the panel: admins, or everyone when the shared settings allow it. */
+  /** Events, pauses and overrides, as in the panel: admins, or everyone when the shared settings allow it. */
   _canEdit() {
     return Boolean(this._hass?.user?.is_admin || this._data?.shared?.allow_users);
+  }
+
+  /** The absence, which the shared settings may open to everyone on its own. */
+  _canAbsence() {
+    return Boolean(this._hass?.user?.is_admin || this._data?.shared?.allow_absence);
   }
 
   _awayHtml(T) {
@@ -196,7 +202,7 @@ class AgendaCard extends HTMLElement {
       ? `${fmtDay(wm(absence.until), T._lang, { weekday: "short", day: "numeric", month: "short" })} ${wall(wm(absence.until)).slice(11)}`
       : null;
     return `<div class="away"><ha-icon icon="mdi:home-export-outline"></ha-icon><span>${esc(T.absence_on(until))}</span>
-      ${this._canEdit() ? `<button data-absence-stop>${esc(T.absence_stop)}</button>` : ""}</div>`;
+      ${this._canAbsence() ? `<button data-absence-stop>${esc(T.absence_stop)}</button>` : ""}</div>`;
   }
 
   _render() {
@@ -233,8 +239,16 @@ class AgendaCard extends HTMLElement {
         const width = int(c.name_width, 40, 400);
         const height = int(c.row_height, 16, 120);
         const looks = `${width ? `--name-w: ${width}px;` : ""}${height ? `--row-h: ${height}px;` : ""}`;
-        const house = { ...ctx, day: dayOf(now), history: this._history, hours: this._hours(), live: c.live !== false };
-        body = `${looks ? `<style>.hs { ${looks} }</style>` : ""}${views.renderHouse(house)}`;
+        const house = {
+          ...ctx,
+          day: dayOf(now),
+          history: this._history,
+          hours: this._hours(),
+          live: c.live !== false,
+          icons: c.icons === true,
+        };
+        // the width given wins over the one of the icons
+        body = `${looks ? `<style>.hs, .hs.icons { ${looks} }</style>` : ""}${views.renderHouse(house)}`;
       }
     }
     const view = this._config.view;
@@ -242,7 +256,7 @@ class AgendaCard extends HTMLElement {
       this._config.title ?? (view === "week" ? this._agendas()[0]?.name : view === "next" ? T.next_changes : T.title);
     const away = Boolean(this._data?.shared?.absence);
     const awayButton =
-      this._data && this._config.absence !== false && this._canEdit()
+      this._data && this._config.absence !== false && this._canAbsence()
         ? `<button class="ic ${away ? "on" : ""}" data-absence title="${esc(T.absence_title)}" aria-label="${esc(T.absence_title)}">
             <ha-icon icon="mdi:home-export-outline"></ha-icon></button>`
         : "";
@@ -423,6 +437,7 @@ class AgendaCardEditor extends HTMLElement {
         { name: "end_hour", selector: number(1, 24) },
         { name: "name_width", selector: number(40, 400) },
         { name: "row_height", selector: number(16, 120) },
+        { name: "icons", selector: { boolean: {} } },
         { name: "live", selector: { boolean: {} } },
         { name: "curve", selector: { boolean: {} } },
       ],
@@ -475,6 +490,7 @@ class AgendaCardEditor extends HTMLElement {
       end_hour: T.card_end_hour,
       name_width: T.card_name_width,
       row_height: T.card_row_height,
+      icons: T.card_icons,
       live: T.card_live,
       curve: T.card_curve,
       buttons: T.card_buttons,
@@ -514,8 +530,10 @@ class AgendaCardEditor extends HTMLElement {
     }
     // shown unless turned off: only false is written
     for (const key of ["absence", "live", "curve", "buttons"]) if (config[key] !== false) delete config[key];
+    // hidden unless turned on: only true is written
+    if (config.icons !== true) delete config.icons;
     const only = {
-      house: ["agendas", "group", "start_hour", "end_hour", "name_width", "row_height", "live", "curve"],
+      house: ["agendas", "group", "start_hour", "end_hour", "name_width", "row_height", "icons", "live", "curve"],
       week: ["agenda", "days", "hour_height"],
       next: ["agendas", "group", "buttons"],
     };

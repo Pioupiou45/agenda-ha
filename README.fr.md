@@ -36,6 +36,9 @@ Les captures sont en anglais ; l'interface s'affiche en français si Home Assist
   - Maison : tous les agendas sur une journée, avec ce que fait chaque appareil en ce moment et,
     pour les thermostats, la température mesurée tracée sous la consigne. Avec plusieurs
     thermostats, la température est leur moyenne, ou la sonde de la pièce si l'agenda en a une.
+    Le bouton au-dessus des noms met l'icône de chaque agenda à leur place, pour donner plus de
+    place à la journée sur un téléphone ; chaque navigateur s'en souvient. L'icône d'un agenda se
+    choisit dans ses réglages, celle de son type sinon.
   - Liste : tous les événements et leur répétition.
 - Sur un grand écran, les agendas sont listés dans une colonne, comme dans le panneau Calendrier :
   on coche ceux à afficher, on voit ce que fait chacun et son prochain changement, on le suspend ou
@@ -107,8 +110,9 @@ Les captures sont en anglais ; l'interface s'affiche en français si Home Assist
   ajouter ou retirer des dates, déroger au planning, démarrer ou terminer le mode absence.
 - Le journal nomme l'agenda qui a changé un appareil, et deux événements permettent aux
   automatisations de réagir.
-- Les utilisateurs non administrateurs peuvent être autorisés à modifier les événements et
-  l'absence ; les actions de début et de fin restent aux administrateurs.
+- Les utilisateurs non administrateurs peuvent être autorisés à modifier les événements et,
+  séparément, à lancer et arrêter l'absence ; les actions de début et de fin restent aux
+  administrateurs.
 - Après un redémarrage, les appareils liés sont remis dans l'état prévu (désactivable par agenda),
   sauf ceux réglés à la main.
 - Une carte de tableau de bord, `custom:agenda-card`, avec un éditeur visuel.
@@ -466,6 +470,7 @@ Toutes les options sont facultatives :
 | `tap_action` | toutes | l'effet d'un clic, comme dans les cartes de Home Assistant ; le panneau par défaut, `{action: none}` pour rien |
 | `start_hour`, `end_hour` | house | les heures affichées, de 0 à 24 |
 | `name_width`, `row_height` | house | largeur des noms et hauteur d'une ligne, en pixels |
+| `icons: true` | house | l'icône de chaque agenda à la place de son nom |
 | `live: false` | house | sans la ligne sous le nom qui dit ce que fait l'appareil |
 | `curve: false` | house | sans courbe de température |
 | `buttons: false` | next | sans les boutons Passer au suivant et Reprendre |

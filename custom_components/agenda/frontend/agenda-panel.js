@@ -71,6 +71,8 @@ class AgendaPanel extends HTMLElement {
     this._ext = {};
     this._wide = false;
     this._sideW = Number(prefs.side) || null; // null: the width of the stylesheet
+    // the house view shows each agenda's icon in place of its name
+    this._houseIcons = prefs.house_icons === true;
     this._anchor = null; // day shown (wall minutes)
     this._data = null;
     this._occ = {};
@@ -304,7 +306,7 @@ class AgendaPanel extends HTMLElement {
 
   _savePrefs() {
     const [hidden, calendars, folded] = [[...this._hidden], [...this._cals], [...this._folded]];
-    savePrefs({ view: this._opening, hidden, calendars, side: this._sideW, folded });
+    savePrefs({ view: this._opening, hidden, calendars, side: this._sideW, folded, house_icons: this._houseIcons });
   }
 
   /** Calendars of Home Assistant that are not agendas: shown for information, never used. */
@@ -431,11 +433,11 @@ class AgendaPanel extends HTMLElement {
       const alone = on && shown === 1;
       return `<div class="sa ${on ? "" : "off"} ${a.enabled ? "" : "paused"} ${lib.groupOf(a) ? "in" : ""}">
           <button class="cb-btn" data-check="${esc(a.entry_id)}" role="checkbox" aria-checked="${on}" aria-label="${esc(a.name)}">${box(on ? "on" : "", color, textColor(color))}</button>
-          <ha-icon class="sa-kind" icon="${esc(kinds.kindIcon(a))}" title="${esc(T.kinds[kinds.kindOf(a)] || "")}"></ha-icon>
+          <ha-icon class="sa-kind" icon="${esc(kinds.agendaIcon(a))}" title="${esc(T.kinds[kinds.kindOf(a)] || "")}"></ha-icon>
           <button class="sa-name" data-solo="${esc(a.entry_id)}" title="${esc(`${a.name}\n${alone ? T.show_all : T.show_only}`)}"><b>${esc(a.name)}</b><small>${a.enabled ? "" : `<ha-icon icon="mdi:lock-outline"></ha-icon>`}${esc(this._summary(a))}</small></button>
           ${this._canSteer(a) && this._offSchedule(a).length ? `<button class="ic sm keep" data-resume="${esc(a.entry_id)}" title="${esc(T.resume)}"><ha-icon icon="mdi:restore"></ha-icon></button>` : ""}
           ${this._canSteer(a) && a.next_change ? `<button class="ic sm" data-advance="${esc(a.entry_id)}" title="${esc(T.advance)}"><ha-icon icon="mdi:skip-next"></ha-icon></button>` : ""}
-          <label class="tgl sm" title="${esc(a.enabled ? T.active : T.paused)}"><input type="checkbox" data-enabled="${esc(a.entry_id)}" ${a.enabled ? "checked" : ""}><span></span></label>
+          <label class="tgl sm" title="${esc(a.enabled ? T.active : T.paused)}"><input type="checkbox" data-enabled="${esc(a.entry_id)}" ${a.enabled ? "checked" : ""} ${this._canEdit() ? "" : "disabled"}><span></span></label>
           ${this._isAdmin() ? `<button class="ic sm cog" data-settings="${esc(a.entry_id)}" title="${esc(T.settings)}"><ha-icon icon="mdi:cog-outline"></ha-icon></button>` : ""}
         </div>`;
     };
@@ -472,7 +474,7 @@ class AgendaPanel extends HTMLElement {
     const absence = this._data?.shared?.absence;
     const button = this.shadowRoot.querySelector(".top [data-absence]");
     button?.classList.toggle("on", Boolean(absence));
-    if (button) button.hidden = !this._canEdit();
+    if (button) button.hidden = !this._canAbsence();
     box.hidden = !absence;
     if (!absence) return;
     const T = this.T;
@@ -480,7 +482,7 @@ class AgendaPanel extends HTMLElement {
       ? `${fmtDay(wm(absence.until), T._lang, { weekday: "short", day: "numeric", month: "short" })} ${wall(wm(absence.until)).slice(11)}`
       : null;
     box.innerHTML = `<ha-icon icon="mdi:home-export-outline"></ha-icon><span>${esc(T.absence_on(until))}</span>
-      ${this._canEdit() ? `<button class="btn sm" data-absence>${esc(T.absence_title)}</button><button class="btn sm" data-absence-stop>${esc(T.absence_stop)}</button>` : ""}`;
+      ${this._canAbsence() ? `<button class="btn sm" data-absence>${esc(T.absence_title)}</button><button class="btn sm" data-absence-stop>${esc(T.absence_stop)}</button>` : ""}`;
   }
 
   _renderTabs() {
@@ -655,7 +657,8 @@ class AgendaPanel extends HTMLElement {
       const { start, weeks, month } = this._monthGrid();
       box.innerHTML = `<div class="card mo-card">${views.renderMonth({ ...ctx, firstDay: start, weeks, month })}</div>`;
     } else if (this._view === "house") {
-      box.innerHTML = `<div class="card hs-card">${views.renderHouse({ ...ctx, day: this._anchor, history: this._history })}</div>`;
+      const house = { ...ctx, day: this._anchor, history: this._history, icons: this._houseIcons, iconsToggle: true };
+      box.innerHTML = `<div class="card hs-card">${views.renderHouse(house)}</div>`;
     } else {
       box.innerHTML = `<div class="card ls-card">${views.renderList(ctx)}</div>`;
     }
@@ -676,9 +679,14 @@ class AgendaPanel extends HTMLElement {
     return Boolean(this._hass?.user?.is_admin);
   }
 
-  /** Events and the absence: admins, or everyone when the shared settings allow it. */
+  /** Events, pauses and overrides: admins, or everyone when the shared settings allow it. */
   _canEdit() {
     return this._isAdmin() || Boolean(this._data?.shared?.allow_users);
+  }
+
+  /** The absence, which the shared settings may open to everyone on its own. */
+  _canAbsence() {
+    return this._isAdmin() || Boolean(this._data?.shared?.allow_absence);
   }
 
   _bind() {
@@ -778,6 +786,10 @@ class AgendaPanel extends HTMLElement {
       this._setView(el.dataset.view);
     } else if ((el = hit("[data-nav]"))) {
       this._navigate(Number(el.dataset.nav));
+    } else if (hit("[data-house-icons]")) {
+      this._houseIcons = !this._houseIcons;
+      this._savePrefs();
+      this._renderContent();
     } else if (groups.groupClick(this, hit)) {
       // the line or the chip of a group
     } else if (hit("[data-check-all]")) {
@@ -800,7 +812,7 @@ class AgendaPanel extends HTMLElement {
       await this._try(() => this.ws({ type: "agenda/absence/set", active: false }));
       await this._load();
     } else if (hit("[data-absence]")) {
-      if (!this._canEdit()) return;
+      if (!this._canAbsence()) return;
       const result = await dialogs.absenceDialog(this.dialogHost, {
         T: this.T,
         absence: this._data.shared.absence,
@@ -1415,6 +1427,7 @@ const STYLES = `
   .tgl span::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .15s; box-shadow: 0 1px 2px rgba(0,0,0,.3); }
   .tgl input:checked + span { background: var(--primary-color); }
   .tgl input:checked + span::after { transform: translateX(16px); }
+  .tgl:has(input:disabled) { cursor: default; opacity: .5; }
   @media (max-width: 700px) {
     .tab span { display: none; }
     .tab { padding: 6px 8px; }

@@ -36,7 +36,9 @@ Assistant in het Nederlands staat.
     acties draagt een klein teken.
   - Maand: de gebeurtenissen van elke dag, met feestdagen en schoolvakanties.
   - Huis: alle agenda's over één dag, met wat elk apparaat nu doet en, bij thermostaten, de
-    gemeten temperatuur onder de instelwaarde.
+    gemeten temperatuur onder de instelwaarde. De knop boven de namen zet het pictogram van elke
+    agenda op hun plaats, zodat de dag op een telefoon meer ruimte krijgt; elke browser onthoudt
+    het. Het pictogram van een agenda kies je in haar instellingen, anders dat van haar soort.
   - Lijst: alle gebeurtenissen en hun herhaling.
 - Op een breed scherm staan de agenda's in een kolom, zoals in het Kalender-paneel: vink aan welke
   je wilt zien, zie wat elke agenda nu doet en wanneer hij wisselt, pauzeer hem of open zijn
@@ -98,8 +100,8 @@ Assistant in het Nederlands staat.
   toevoegen of verwijderen, van het schema afwijken, de afwezigheidsmodus starten of beëindigen.
 - Het logboek noemt de agenda die een apparaat heeft gewijzigd, en twee gebeurtenissen laten
   automatiseringen reageren.
-- Gebruikers zonder beheerdersrechten kunnen gebeurtenissen en de afwezigheid mogen bewerken;
-  start- en eindacties blijven bij de beheerders.
+- Gebruikers zonder beheerdersrechten kunnen gebeurtenissen mogen bewerken en, los daarvan, de
+  afwezigheid mogen starten en stoppen; start- en eindacties blijven bij de beheerders.
 - Na een herstart worden de gekoppelde apparaten in de toestand gezet die de agenda verwacht (per
   agenda uit te schakelen), behalve de met de hand ingestelde.
 - Een dashboardkaart, `custom:agenda-card`, met een visuele editor.
@@ -440,6 +442,7 @@ Alle opties zijn optioneel:
 | `tap_action` | alle | wat een klik doet, zoals in de kaarten van Home Assistant; standaard het paneel, `{action: none}` voor niets |
 | `start_hour`, `end_hour` | house | de getoonde uren, van 0 tot 24 |
 | `name_width`, `row_height` | house | breedte van de namen en hoogte van een rij, in pixels |
+| `icons: true` | house | het pictogram van elke agenda in plaats van haar naam |
 | `live: false` | house | zonder de regel onder de naam met wat het apparaat nu doet |
 | `curve: false` | house | zonder temperatuurcurve |
 | `buttons: false` | next | zonder de knoppen Naar de volgende en Hervatten |

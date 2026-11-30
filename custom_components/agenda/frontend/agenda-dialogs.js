@@ -29,7 +29,8 @@ const SUN_LIMIT = 720; // minutes of offset, as on the server
 const addMinutes = (hhmm, minutes) => wallTime(wm(`2000-01-01T${hhmm}`) + minutes);
 const minutesOf = (hhmm) => wm(`2000-01-01T${hhmm}`) - wm("2000-01-01T00:00");
 const kinds = await import(`./agenda-kinds.js${V}`);
-const { PREHEAT_STYLES, outdoorOptions, preheatSection, preheatSettings } = await import(`./agenda-preheat.js${V}`);
+const { PREHEAT_STYLES, preheatSection, preheatSettings } = await import(`./agenda-preheat.js${V}`);
+const { sharedFields } = await import(`./agenda-shared.js${V}`);
 
 export class Dialog {
   constructor(host, { title, wide = false }) {
@@ -986,95 +987,6 @@ export function eventEditor(host, opts) {
   };
 }
 
-const regionName = (code, lang) => {
-  try {
-    return new Intl.DisplayNames([lang], { type: "region" }).of(code) || code;
-  } catch (_e) {
-    return code;
-  }
-};
-
-/** The settings shared by all agendas, in `sec`; save() writes them if they changed. */
-function sharedFields(sec, { hass, T, shared, ws }) {
-  const hol = {
-    country: shared?.configured || null,
-    subdiv: shared?.subdiv || null,
-    school: shared?.school_calendar || null,
-    outdoor: shared?.outdoor_sensor || null,
-    allow: Boolean(shared?.allow_users),
-    options: null,
-  };
-  const values = () => JSON.stringify([hol.country, hol.subdiv, hol.school, hol.outdoor, hol.allow]);
-  const initial = values();
-  const render = async () => {
-    const lang = T._lang;
-    const haCountry = shared?.ha_country;
-    const country = hol.country || haCountry;
-    if (!hol.options || hol.options.for !== country) {
-      try {
-        const res = await ws({ type: "agenda/holidays/options", country: country || null });
-        hol.options = { ...res, for: country };
-      } catch (_e) {
-        hol.options = { countries: [], subdivisions: [], for: country };
-      }
-    }
-    const { countries, subdivisions } = hol.options;
-    const named = countries.map((c) => [c, regionName(c, lang)]).sort((a, b) => a[1].localeCompare(b[1], lang));
-    sec.innerHTML = `<div class="row">
-        <label class="fld sm"><span>${esc(T.country)}</span><select class="inp" data-country>
-          <option value="">${esc(haCountry ? T.ha_country(regionName(haCountry, lang)) : T.no_ha_country)}</option>
-          ${named.map(([c, n]) => `<option value="${esc(c)}" ${hol.country === c ? "selected" : ""}>${esc(n)}</option>`).join("")}
-        </select></label>
-        ${
-          subdivisions.length
-            ? `<label class="fld sm"><span>${esc(T.subdivision)}</span><select class="inp" data-subdiv>
-          <option value="">${esc(T.whole_country)}</option>
-          ${subdivisions.map((d) => `<option value="${esc(d.code)}" ${hol.subdiv === d.code ? "selected" : ""}>${esc(d.names.length ? `${d.names[d.names.length - 1]} (${d.code})` : d.code)}</option>`).join("")}
-        </select></label>`
-            : ""
-        }
-      </div>
-      <label class="fld"><span>${esc(T.school_calendar)}</span><select class="inp" data-school>
-        <option value="">${esc(T.none)}</option>
-        ${Object.values(hass.states)
-          .filter((x) => x.entity_id.startsWith("calendar."))
-          .sort((a, b) => friendlyName(hass, a.entity_id).localeCompare(friendlyName(hass, b.entity_id)))
-          .map(
-            (c) =>
-              `<option value="${esc(c.entity_id)}" ${hol.school === c.entity_id ? "selected" : ""}>${esc(friendlyName(hass, c.entity_id))}</option>`,
-          )
-          .join("")}
-      </select></label>
-      <p class="hint">${esc(T.school_calendar_hint)}</p>
-      <label class="fld"><span>${esc(T.outdoor_sensor)}</span><select class="inp" data-outdoor>${outdoorOptions(hass, hol.outdoor, T)}</select></label>
-      <p class="hint">${esc(T.outdoor_sensor_hint)}</p>
-      <label class="tgl"><input type="checkbox" data-allow ${hol.allow ? "checked" : ""}><span></span>${esc(T.allow_users)}</label>`;
-    sec.querySelector("[data-allow]").addEventListener("change", (x) => (hol.allow = x.target.checked));
-    sec.querySelector("[data-school]").addEventListener("change", (x) => (hol.school = x.target.value || null));
-    sec.querySelector("[data-outdoor]").addEventListener("change", (x) => (hol.outdoor = x.target.value || null));
-    sec.querySelector("[data-country]").addEventListener("change", (x) => {
-      hol.country = x.target.value || null;
-      hol.subdiv = null;
-      render();
-    });
-    sec.querySelector("[data-subdiv]")?.addEventListener("change", (x) => (hol.subdiv = x.target.value || null));
-  };
-  render();
-  return {
-    async save() {
-      if (values() === initial) return;
-      await ws({
-        type: "agenda/shared/save",
-        country: hol.country,
-        subdiv: hol.subdiv,
-        school_calendar: hol.school,
-        outdoor_sensor: hol.outdoor,
-        allow_users: hol.allow,
-      });
-    },
-  };
-}
-
 /** The same settings on their own, from the All row of the column. */
 export function sharedEditor(host, { hass, T, shared, ws }) {
   const dlg = new Dialog(host, { title: T.holidays_title, wide: true });
@@ -1109,6 +1021,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
   const body = `<label class="fld"><span>${esc(T.name)}</span><input class="inp" data-name value="${esc(name)}"></label>
     <label class="fld"><span>${esc(T.group)}</span><input class="inp" data-group list="agenda-groups" maxlength="40" placeholder="${esc(T.group_none)}" value="${esc(cfg.group || "")}"><datalist id="agenda-groups">${groups.map((g) => `<option value="${esc(g)}"></option>`).join("")}</datalist><p class="hint">${esc(T.group_hint)}</p></label>
     <div class="fld"><span>${esc(T.color)}</span><div class="swatches" data-swatches></div></div>
+    <div class="fld"><span>${esc(T.icon)}</span><div class="swatches" data-agenda-icon></div><p class="hint">${esc(T.agenda_icon_hint)}</p></div>
     <label class="tgl"><input type="checkbox" data-allday-head ${cfg.all_day_header ? "checked" : ""}><span></span>${esc(T.all_day_header)}</label>
     <section data-sec="kind"></section>
     <section data-sec="entities"></section>
@@ -1151,6 +1064,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
         sections.swatches();
       });
     },
+    icon: () => kinds.agendaIconPicker(dlg.$("[data-agenda-icon]"), view, T),
     kind() {
       const sec = dlg.$('[data-sec="kind"]');
       const hint = T.kind_hints[cfg.kind] || T.kind_hints.other;
@@ -1171,6 +1085,7 @@ export function settingsEditor(host, { hass, T, agenda, shared, ws, callApi, dup
           cfg.default_state = same ? structuredClone(agenda.settings.default_state ?? null) : kinds.defaultOf(cfg.kind);
           filter = "";
           sections.kind();
+          if (!dlg.$("[data-icon-input]").value) sections.icon();
           sections.entities();
           sections.default();
           sections.preheat();
@@ -1466,6 +1381,7 @@ export const DIALOG_STYLES = `
   .swatch.auto { width: auto; padding: 0 10px; background: var(--agenda-hover); color: var(--primary-text-color); font: inherit; font-size: 12px; border-radius: 99px; }
   .swatch-input { width: 32px; height: 32px; border: none; background: none; padding: 0; cursor: pointer; }
   .swatches input.inp { flex: 1 1 0; width: auto; min-width: 0; }
+  .icon-preview { flex: none; --mdc-icon-size: 22px; color: var(--secondary-text-color); }
   .tgl { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; font-size: 14px; }
   .tgl input { display: none; }
   .tgl span { width: 36px; height: 20px; border-radius: 99px; background: var(--divider-color); position: relative; transition: background .15s; flex: none; }

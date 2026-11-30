@@ -1,8 +1,8 @@
 """Websocket API used by the panel.
 
-Agenda settings and shared settings require an admin user; events and the absence
-mode may also be edited by other users when the shared settings allow it. Event actions
-run as scripts with full rights, so only admins may set or change them.
+Agenda settings and shared settings require an admin user; events, and on their own the
+absence mode, may also be edited by other users when the shared settings allow it. Event
+actions run as scripts with full rights, so only admins may set or change them.
 """
 
 from __future__ import annotations
@@ -234,17 +234,24 @@ SETTINGS_SCHEMA = vol.Schema(
 )
 
 
-def require_editor(func: Callable) -> Callable:
+def _restricted(allowed: Callable[[Shared], bool]) -> Callable[[Callable], Callable]:
     """Admin users, or every user when the shared settings allow it."""
 
-    @wraps(func)
-    def check(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> Any:
-        if not connection.user.is_admin and not _shared(hass).allow_users:
-            connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Unauthorized")
-            return None
-        return func(hass, connection, msg)
+    def wrap(func: Callable) -> Callable:
+        @wraps(func)
+        def check(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict) -> Any:
+            if not connection.user.is_admin and not allowed(_shared(hass)):
+                connection.send_error(msg["id"], websocket_api.ERR_UNAUTHORIZED, "Unauthorized")
+                return None
+            return func(hass, connection, msg)
 
-    return check
+        return check
+
+    return wrap
+
+
+require_editor = _restricted(lambda shared: shared.allow_users)
+require_absence = _restricted(lambda shared: shared.allow_absence)
 
 
 def _event_json(event: dict[str, Any]) -> dict[str, Any]:
@@ -598,6 +605,7 @@ async def ws_reset_learning(hass: HomeAssistant, connection: websocket_api.Activ
         vol.Optional("allow_users"): bool,
         # left out by a page from an older version: kept as it is
         vol.Optional("outdoor_sensor"): vol.Any(None, cv.entity_domain(["sensor", "weather"])),
+        vol.Optional("allow_absence"): bool,
     }
 )
 @websocket_api.async_response
@@ -610,7 +618,14 @@ async def ws_save_shared(hass: HomeAssistant, connection: websocket_api.ActiveCo
             if country not in options["countries"]:
                 raise HomeAssistantError(f"unknown country: {country}")
         outdoor = msg.get("outdoor_sensor", shared.outdoor_sensor)
-        await shared.async_set(country, msg["subdiv"], msg["school_calendar"], msg.get("allow_users"), outdoor)
+        await shared.async_set(
+            country,
+            msg["subdiv"],
+            msg["school_calendar"],
+            msg.get("allow_users"),
+            outdoor,
+            msg.get("allow_absence"),
+        )
         for agenda in _agendas(hass).values():
             await agenda.async_context_changed()
 
@@ -626,7 +641,7 @@ def ws_sun(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg:
     connection.send_result(msg["id"], {key: t.strftime("%H:%M") if t else None for key, t in times.items()})
 
 
-@require_editor
+@require_absence
 @websocket_api.websocket_command(
     {
         vol.Required("type"): "agenda/absence/set",

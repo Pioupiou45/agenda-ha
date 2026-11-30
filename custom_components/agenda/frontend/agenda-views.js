@@ -25,8 +25,18 @@ const {
   wallTime,
   wm,
 } = await import(`./agenda-lib.js${V}`);
-const { eventColor, eventIcon, eventLabel, hasStates, liveIcon, liveText, shortStateLabel, stateColor, stateLabel } =
-  await import(`./agenda-kinds.js${V}`);
+const {
+  agendaIcon,
+  eventColor,
+  eventIcon,
+  eventLabel,
+  hasStates,
+  liveIcon,
+  liveText,
+  shortStateLabel,
+  stateColor,
+  stateLabel,
+} = await import(`./agenda-kinds.js${V}`);
 const { preheatBands, preheatNote } = await import(`./agenda-preheat.js${V}`);
 
 export { liveText };
@@ -523,10 +533,13 @@ export function renderHouse(ctx) {
             `<div class="early" style="left:${at(a)};width:${long(b - a)};--c:${esc(eventColor(hass, agenda, target))}"></div>`,
         )
         .join("");
+      const label = ctx.icons
+        ? `<ha-icon class="hs-icon" icon="${esc(agendaIcon(agenda))}" role="img" aria-label="${esc(agenda.name)}"></ha-icon>`
+        : `<div><b>${esc(agenda.name)}</b>${ctx.live === false ? "" : `<small><ha-icon icon="${liveIcon(agenda)}"></ha-icon><span data-live="${esc(agenda.entry_id)}">${esc(liveText(hass, agenda, T))}</span></small>`}</div>`;
       return `<div class="hs-row ${agenda.enabled ? "" : "paused"} ${inGroup ? "in" : ""}">
-        <div class="hs-name" data-select="${esc(agenda.entry_id)}">
+        <div class="hs-name" data-select="${esc(agenda.entry_id)}"${ctx.icons ? ` title="${esc(agenda.name)}"` : ""}>
           <span class="dot" style="--c:${esc(agenda.settings.color)}"></span>
-          <div><b>${esc(agenda.name)}</b>${ctx.live === false ? "" : `<small><ha-icon icon="${liveIcon(agenda)}"></ha-icon><span data-live="${esc(agenda.entry_id)}">${esc(liveText(hass, agenda, T))}</span></small>`}</div>
+          ${label}
         </div>
         <div class="hs-track">${segHtml}${earlyHtml}${curveOf(agenda)}</div>
       </div>`;
@@ -546,9 +559,12 @@ export function renderHouse(ctx) {
             ${(w * DAY) / span >= 75 && occ.summary ? `<span>${esc(occ.summary)}</span>` : ""}</div>`;
         })
         .join("");
+      const label = ctx.icons
+        ? `<ha-icon class="hs-icon" icon="mdi:calendar-outline" role="img" aria-label="${esc(cal.name)}"></ha-icon>`
+        : `<div><b>${esc(cal.name)}</b><small><ha-icon icon="mdi:calendar-outline"></ha-icon><span>${esc(T.for_information)}</span></small></div>`;
       return `<div class="hs-row xrow">
-        <div class="hs-name"><span class="dot" style="--c:${esc(cal.color)}"></span>
-          <div><b>${esc(cal.name)}</b><small><ha-icon icon="mdi:calendar-outline"></ha-icon><span>${esc(T.for_information)}</span></small></div></div>
+        <div class="hs-name"${ctx.icons ? ` title="${esc(cal.name)}"` : ""}><span class="dot" style="--c:${esc(cal.color)}"></span>
+          ${label}</div>
         <div class="hs-track x">${segs}</div>
       </div>`;
     })
@@ -557,12 +573,18 @@ export function renderHouse(ctx) {
   // one line across every room, its dot on the hour scale
   const f = (now - day - from) / span;
   const nowLine = isToday && f >= 0 && f <= 1 ? `<div class="hs-now" style="--f:${f.toFixed(5)}"></div>` : "";
-  const legend = curves
-    ? `<small class="hs-legend"><i class="cur"></i>${esc(T.measured)} <i class="tgt"></i>${esc(T.device_setpoint)}</small>`
+  const legend =
+    curves && !ctx.icons
+      ? `<small class="hs-legend"><i class="cur"></i>${esc(T.measured)} <i class="tgt"></i>${esc(T.device_setpoint)}</small>`
+      : "";
+  // the panel's switch between the names and the icons; a card has its option instead
+  const mode = ctx.iconsToggle
+    ? `<button class="hs-mode" data-house-icons aria-pressed="${Boolean(ctx.icons)}" title="${esc(T.house_icons)}" aria-label="${esc(T.house_icons)}">
+        <ha-icon icon="${ctx.icons ? "mdi:format-text" : "mdi:shape-outline"}"></ha-icon></button>`
     : "";
   const slots = (h1 - h0) / step;
-  return `<div class="hs"${slots === 8 ? "" : ` style="--slots:${slots}"`}>
-    <div class="hs-scale"><div class="hs-name">${legend}</div><div class="hs-ticks">${ticks}</div></div>
+  return `<div class="hs ${ctx.icons ? "icons" : ""}"${slots === 8 ? "" : ` style="--slots:${slots}"`}>
+    <div class="hs-scale"><div class="hs-name">${mode}${legend}</div><div class="hs-ticks">${ticks}</div></div>
     ${rows}${xRows}${nowLine}
   </div>`;
 }
@@ -840,6 +862,14 @@ export const VIEW_STYLES = `
   .hs-name small:has(span:empty) { display: none; }
   .hs-row .dot { width: 12px; height: 12px; }
   .hs-row.paused { opacity: .5; }
+  .hs.icons { --name-w: 50px; }
+  .hs.icons .hs-name { gap: 6px; }
+  .hs-icon { flex: none; --mdc-icon-size: 22px; color: var(--secondary-text-color); }
+  .hs-mode { flex: none; width: 28px; height: 28px; margin: -6px 0 -6px -6px; padding: 0; border: none; border-radius: 50%; background: none;
+    color: var(--secondary-text-color); cursor: pointer; display: inline-grid; place-items: center; }
+  .hs-mode:hover { background: var(--agenda-hover); }
+  .hs-mode ha-icon { --mdc-icon-size: 18px; }
+  .hs-legend { min-width: 0; overflow: hidden; }
   .hs-track { position: relative; height: var(--row-h, 46px); border-radius: 10px; overflow: hidden; background: var(--agenda-track);
     background-image: repeating-linear-gradient(to right, transparent 0, transparent calc(100% / var(--slots, 8) - 1px), var(--agenda-line) calc(100% / var(--slots, 8) - 1px), var(--agenda-line) calc(100% / var(--slots, 8))); }
   .seg { position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; align-items: center; justify-content: center;

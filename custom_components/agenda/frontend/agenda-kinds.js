@@ -63,6 +63,32 @@ export function kindIcon(agenda) {
   return KIND_ICONS[kindOf(agenda)] || KIND_ICONS.none;
 }
 
+// the integration's default icon, which nobody picked
+const ownIcon = (icon) => Boolean(icon) && icon !== "mdi:calendar-clock";
+
+/** The icon picked for an agenda, else the icon of its kind. */
+export function agendaIcon(agenda) {
+  return ownIcon(agenda.settings?.icon) ? agenda.settings.icon : kindIcon(agenda);
+}
+
+/** Auto or an icon of one's own for the agenda being edited; view() gives it with its current settings. */
+export function agendaIconPicker(box, view, T, own = ownIcon(view().settings.icon)) {
+  const cfg = view().settings;
+  box.innerHTML = `<button class="swatch auto ${own ? "" : "on"}" data-icon-auto>${esc(T.auto)}</button>
+    <ha-icon class="icon-preview" icon="${esc(agendaIcon(view()))}"></ha-icon>
+    <input class="inp" data-icon-input value="${esc(own ? cfg.icon : "")}" ${own ? "" : "disabled"}
+      placeholder="${esc(own ? "mdi:radiator" : kindIcon(view()))}">`;
+  box.querySelector("[data-icon-auto]").addEventListener("click", () => {
+    cfg.icon = "";
+    agendaIconPicker(box, view, T, !own);
+    if (!own) box.querySelector("[data-icon-input]").focus();
+  });
+  const input = box.querySelector("[data-icon-input]");
+  input.addEventListener("input", () => (cfg.icon = input.value.trim()));
+  // on change only: a name half typed is not an icon
+  input.addEventListener("change", () => box.querySelector(".icon-preview").setAttribute("icon", agendaIcon(view())));
+}
+
 const TEMP_STOPS = [
   [7, "#b0bec5"],
   [15, "#64b5f6"],
