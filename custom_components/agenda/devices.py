@@ -291,6 +291,17 @@ def moving(entity_id: str, current: str) -> bool:
     return domain_of(entity_id) == "cover" and current in ("opening", "closing")
 
 
+def progressing(entity_id: str, before: Any, now: Any) -> bool:
+    """A cover whose position changed since it was last looked at: on its way, even if it does
+    not say so (some integrations, Overkiz/Somfy among them, keep "open" while closing)."""
+    return (
+        domain_of(entity_id) == "cover"
+        and isinstance(before, (int, float))
+        and isinstance(now, (int, float))
+        and before != now
+    )
+
+
 def reached(
     entity_id: str, current: str, attributes: Mapping[str, Any], wanted: Mapping[str, Any], as_asked: bool = True
 ) -> bool:
