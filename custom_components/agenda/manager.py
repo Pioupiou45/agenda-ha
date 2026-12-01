@@ -565,11 +565,29 @@ class Agenda:
     async def _async_holds_end(self) -> None:
         """Devices left alone long enough get the agenda's state back."""
         now = dt_util.utcnow()
-        ended = [e for e, until in self.control.holds.items() if until is not None and until <= now]
+        due = {e: until for e, until in self.control.holds.items() if until is not None and until <= now}
+        ended = []
+        if self.settings.get("manual_hold", MANUAL_NEXT_CHANGE) == MANUAL_NEXT_CHANGE:
+            # the change the hand change waited for may change nothing: an event whose
+            # conditions do not hold, or without a state. The change by hand then goes on
+            # until the wanted state really changes.
+            wanted_now = self.desired()[0]
+            nxt = recurrence.next_transition(self.events, self.tz, now, self.context())
+            for entity_id, until in due.items():
+                if nxt is not None and self.desired(until - timedelta(seconds=1))[0] == wanted_now:
+                    self.control.holds[entity_id] = nxt
+                    _LOGGER.debug("Agenda %s: %s still left alone until %s", self.name, entity_id, nxt)
+                else:
+                    ended.append(entity_id)
+        else:
+            ended = list(due)
         for entity_id in ended:
             del self.control.holds[entity_id]
         self._save_runtime()
         self._schedule_holds()
+        if not ended:
+            self._notify()
+            return
         async with self.run_lock:
             wanted, occ = self.desired()
             if self.enabled and wanted is not None and devices.accepts(self.kind, wanted):
