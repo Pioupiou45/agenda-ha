@@ -358,7 +358,9 @@ class Control:
                 cancel()
             ir.async_delete_issue(self.hass, DOMAIN, _issue_id(agenda.entry_id, entity_id))
             return
-        self._later(entity_id, CHECK_DELAY_S, self._async_check, wanted, attempt, 0)
+        self._later(
+            entity_id, CHECK_DELAY_S, self._async_check, wanted, attempt, 0, state.attributes.get("current_position")
+        )
 
     async def _async_send(self, entity_id: str, calls: list[tuple[str, str, dict[str, Any]]], context: Context) -> None:
         name = self.agenda.name
@@ -454,7 +456,10 @@ class Control:
             agenda.manual_end(entity_id)
             await self.async_apply(entity_id, wanted, "manual_end", occ)
 
-    async def _async_check(self, entity_id: str, wanted: dict[str, Any], attempt: int, tries: int) -> None:
+    async def _async_check(
+        self, entity_id: str, wanted: dict[str, Any], attempt: int, tries: int, position: Any = None
+    ) -> None:
+        """position: where a cover was at the previous look, to tell whether it is still moving."""
         agenda = self.agenda
         if (
             not agenda.enabled
@@ -472,8 +477,11 @@ class Control:
             self.note(entity_id, "checked", shown=_shown(state))
             ir.async_delete_issue(self.hass, DOMAIN, _issue_id(agenda.entry_id, entity_id))
             return
-        if devices.moving(entity_id, state.state) and tries < CHECK_MOVING_TRIES:
-            self._later(entity_id, CHECK_DELAY_S, self._async_check, wanted, attempt, tries + 1)
+        now_at = state.attributes.get("current_position")
+        if tries < CHECK_MOVING_TRIES and (
+            devices.moving(entity_id, state.state) or devices.progressing(entity_id, position, now_at)
+        ):
+            self._later(entity_id, CHECK_DELAY_S, self._async_check, wanted, attempt, tries + 1, now_at)
             return
         self.note(entity_id, "not shown", attempt=attempt, shown=_shown(state))
         if attempt == 1:
